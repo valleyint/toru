@@ -1,0 +1,33 @@
+# Toru Implementation Tasks
+
+- [x] Initialize Go module (`go mod init toru`) in `/home/darshan/upac`.
+- [x] Implement `pkg/cli/parser.go` (Full Pacman Support)
+  - [x] Support `--backend` flag.
+  - [x] Implement primary operations parsing (`-S`, `-R`, `-Q`, `-D`, `-U`, `-F`, `-T`).
+  - [x] Implement grouped modifiers parsing (`-y`, `-u`, `-c`, `-s`, `-n`, etc.).
+  - [x] Map long flags (`--sync`, `--refresh`, etc.).
+- [x] Implement `pkg/backend/runner.go`
+  - [x] Define generalized `Runner` interface accepting `ParsedCommand` and `Inventory()`.
+- [x] Implement `pkg/backend/yay/yay.go`
+  - [x] Reconstruct `pacman`/`yay` flags dynamically from `ParsedCommand` and inventory via `pacman -Qi`/`-Ql`.
+- [x] Implement `pkg/backend/lix/lix.go`
+  - [x] Map generalized `ParsedCommand` states to `nix profile` commands and inventory via `nix profile list --json`.
+- [x] Implement `pkg/repology/client.go`
+  - [x] Add translation logic and rate limiting.
+- [x] Migrate `pkg/cache/store.go` to `bbolt` + `BoltHold` (JSON encoding)
+  - [x] Fetch `go.etcd.io/bbolt` and `github.com/timshannon/bolthold` (drop `mattn/go-sqlite3`).
+  - [x] Configure `BoltHold` with `json.Marshal` / `json.Unmarshal` and `boltholdIndex` tags.
+  - [x] Implement `Translation`, `Bucket`, `PackageIntent`, `LocalPackage`, `LocalMeta`, `PathBinary`, and `PeerSnapshot` queries.
+- [x] Implement per-machine config (`~/.config/toru/config.json`) & pre-existing package adoption
+  - [x] Add `backends` priority resolution, `buckets` reconciliation, and cross-backend deduplication.
+  - [x] Add `AdoptAll` inventory scanners for `yay` and `lix` (dropped legacy `nix`).
+- [x] Replace JSON event files in `pkg/state/manager.go` with P2P JSON-over-HTTP sync
+  - [x] Remove `~/.config/toru/sync/events/*.json` emitter.
+  - [x] Implement Lamport-clock `MergeBundle` (buckets, intents, snapshots, translations) and bucket-scoped `ComputePlan` (including `is_parity_sync` ghost cleanup).
+  - [x] Implement HTTP JSON peer client/server + Unix socket proxy for `toru --sync-daemon`.
+- [x] Update `pkg/cli/parser.go`, `main.go`, & `cmd/torud/main.go`
+  - [x] Implement `package:bucket` target grouping, `-B`, `-Ba`, `-Br`, and `-Bi <child>::<parent>` (flag-only CLI).
+  - [x] Add `listen` and `peers` to `~/.config/toru/config.json`.
+  - [x] Wire `BoltHold` store, interactive `Y/n` bucket creation, `-D` bucket transfers, automatic adoption (`<hostname>:default`), and peer reconciliation on `-Syu`/`-Sy` into `main.go`.
+  - [x] Implement standalone passive peer daemon in `cmd/torud/main.go`.
+- [x] Write tests and verify implementation (`go test -v ./...`, `go build -o toru main.go`, `go build -o bin/torud ./cmd/torud`).

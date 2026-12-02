@@ -3,6 +3,8 @@ package yay
 import (
 	"reflect"
 	"testing"
+
+	"toru/pkg/backend"
 	"toru/pkg/cli"
 )
 
@@ -93,5 +95,41 @@ func TestYayRunner(t *testing.T) {
 				t.Errorf("Execute() got = %v, want %v", gotCmds, tt.expectedCmds)
 			}
 		})
+	}
+}
+
+func TestYayRunner_Inventory(t *testing.T) {
+	r := New()
+	r.OutputFunc = func(name string, args ...string) ([]byte, error) {
+		if len(args) == 1 && args[0] == "-Qi" {
+			return []byte(`Name            : htop
+Version         : 3.3.0-1
+Required By     : None
+Install Reason  : Explicitly installed
+
+Name            : ncurses
+Version         : 6.5-1
+Required By     : htop  bash
+Install Reason  : Installed as a dependency for another package
+`), nil
+		}
+		return []byte(`htop /usr/bin/
+htop /usr/bin/htop
+htop /usr/share/man/man1/htop.1.gz
+ncurses /usr/bin/tput
+ncurses /usr/bin/sub/nested
+`), nil
+	}
+
+	got, err := r.Inventory()
+	if err != nil {
+		t.Fatalf("Inventory() error = %v", err)
+	}
+	want := []backend.AdoptedPackage{
+		{ArchName: "htop", Backend: "yay", IsExplicit: true, Binaries: []string{"htop"}},
+		{ArchName: "ncurses", Backend: "yay", IsExplicit: false, Parents: []string{"bash", "htop"}, Binaries: []string{"tput"}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Inventory() = %+v, want %+v", got, want)
 	}
 }

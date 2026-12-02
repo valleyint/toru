@@ -1,8 +1,12 @@
 package lix
 
 import (
+	"io/fs"
+	"os"
 	"reflect"
 	"testing"
+
+	"toru/pkg/backend"
 	"toru/pkg/cli"
 )
 
@@ -106,5 +110,49 @@ func TestLixRunner(t *testing.T) {
 				t.Errorf("Execute() got = %v, want %v", gotCmds, tt.expectedCmds)
 			}
 		})
+	}
+}
+
+type fakeDirEntry struct {
+	name string
+	dir  bool
+}
+
+func (f fakeDirEntry) Name() string               { return f.name }
+func (f fakeDirEntry) IsDir() bool                { return f.dir }
+func (f fakeDirEntry) Type() fs.FileMode          { return 0 }
+func (f fakeDirEntry) Info() (fs.FileInfo, error) { return nil, nil }
+
+func TestLixRunner_Inventory(t *testing.T) {
+	r := New()
+	r.OutputFunc = func(name string, args ...string) ([]byte, error) {
+		return []byte(`{
+			"elements": {
+				"neovim": {"storePaths": ["/nix/store/abc-neovim"]},
+				"ripgrep": {"storePaths": ["/nix/store/def-ripgrep"]}
+			}
+		}`), nil
+	}
+	r.ReadDirFunc = func(path string) ([]os.DirEntry, error) {
+		switch path {
+		case "/nix/store/abc-neovim/bin":
+			return []os.DirEntry{fakeDirEntry{name: "nvim"}, fakeDirEntry{name: "subdir", dir: true}}, nil
+		case "/nix/store/def-ripgrep/bin":
+			return []os.DirEntry{fakeDirEntry{name: "rg"}}, nil
+		default:
+			return nil, os.ErrNotExist
+		}
+	}
+
+	got, err := r.Inventory()
+	if err != nil {
+		t.Fatalf("Inventory() error = %v", err)
+	}
+	want := []backend.AdoptedPackage{
+		{ArchName: "neovim", Backend: "lix", IsExplicit: true, Binaries: []string{"nvim"}},
+		{ArchName: "ripgrep", Backend: "lix", IsExplicit: true, Binaries: []string{"rg"}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Inventory() = %+v, want %+v", got, want)
 	}
 }
